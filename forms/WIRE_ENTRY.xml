@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="WIRE_ENTRY" version="12.2" type="FORM">
+  <DataBlock name="BLK_WIRE" databaseBlock="false" recordCount="1">
+    <Item name="TXT_ACCT_NO" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="120" yPos="30" width="160" height="22" prompt="From Account:" required="true" tabIndex="1">
+      <Trigger name="WHEN-VALIDATE-ITEM">
+        <Code>
+DECLARE
+  v_rec pkg_acct.t_acct_rec;
+BEGIN
+  IF :BLK_WIRE.TXT_ACCT_NO IS NULL THEN RETURN; END IF;
+  v_rec := pkg_acct.f_get_by_no(:BLK_WIRE.TXT_ACCT_NO);
+  :BLK_WIRE.DSP_ACCT_ID := v_rec.acct_id;
+  :BLK_WIRE.DSP_NM := (SELECT CASE WHEN cust_typ='IND' THEN last_nm||', '||frst_nm ELSE bus_nm END FROM bnk_cust WHERE cust_id=v_rec.cust_id);
+  :BLK_WIRE.DSP_BAL := v_rec.avl_bal;
+  :BLK_WIRE.DSP_STS := v_rec.sts_cd;
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="DSP_ACCT_ID" itemType="DISPLAY" datatype="NUMBER" xPos="400" yPos="30" width="80" height="22" prompt="Acct ID:"/>
+    <Item name="DSP_NM" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="580" yPos="30" width="200" height="22" prompt="Name:"/>
+    <Item name="DSP_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="55" width="120" height="22" prompt="Avail Bal:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="400" yPos="55" width="80" height="22" prompt="Status:"/>
+    <Item name="LST_WIRE_TYP" itemType="LIST" datatype="CHAR" xPos="580" yPos="55" width="120" height="22" prompt="Wire Type:" tabIndex="2">
+      <ListElement label="Domestic" value="DOM"/>
+      <ListElement label="International" value="INTL"/>
+    </Item>
+    <Item name="TXT_AMT" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="95" width="120" height="22" prompt="Amount:" required="true" formatMask="999,999,999.99" tabIndex="3"/>
+    <Item name="TXT_BEN_NM" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="120" yPos="125" width="400" height="22" prompt="Beneficiary:" required="true" tabIndex="4"/>
+    <Item name="TXT_BEN_ACCT" itemType="TEXT" datatype="CHAR" maxLength="30" xPos="120" yPos="155" width="200" height="22" prompt="Benef Account:" required="true" tabIndex="5"/>
+    <Item name="TXT_BEN_ABA" itemType="TEXT" datatype="CHAR" maxLength="9" xPos="440" yPos="155" width="100" height="22" prompt="ABA/SWIFT:" required="true" tabIndex="6"/>
+    <Item name="TXT_BEN_BANK" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="120" yPos="185" width="400" height="22" prompt="Benef Bank:" tabIndex="7"/>
+    <Item name="TXT_MEMO" itemType="TEXT" datatype="CHAR" maxLength="500" xPos="120" yPos="215" width="580" height="22" prompt="Memo:" tabIndex="8"/>
+    <Item name="BTN_SEND" itemType="BUTTON" label="Initiate Wire" xPos="120" yPos="255" width="120" height="28" tabIndex="9">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_id NUMBER;
+BEGIN
+  IF :BLK_WIRE.DSP_ACCT_ID IS NULL THEN MESSAGE('Enter account'); RETURN; END IF;
+  IF :BLK_WIRE.TXT_AMT IS NULL OR :BLK_WIRE.TXT_AMT &lt;= 0 THEN MESSAGE('Enter valid amount'); RETURN; END IF;
+  v_id := pkg_wire.f_initiate(
+    :BLK_WIRE.DSP_ACCT_ID, :BLK_WIRE.TXT_AMT, :BLK_WIRE.TXT_BEN_NM,
+    :BLK_WIRE.TXT_BEN_ACCT, :BLK_WIRE.TXT_BEN_ABA, :BLK_WIRE.TXT_BEN_BANK,
+    :BLK_WIRE.TXT_MEMO, :BLK_WIRE.LST_WIRE_TYP
+  );
+  COMMIT;
+  MESSAGE('Wire initiated: ' || v_id || ' - Pending approval');
+  :BLK_WIRE.TXT_AMT := NULL; :BLK_WIRE.TXT_BEN_NM := NULL;
+  :BLK_WIRE.TXT_BEN_ACCT := NULL; :BLK_WIRE.TXT_BEN_ABA := NULL;
+  :BLK_WIRE.TXT_BEN_BANK := NULL; :BLK_WIRE.TXT_MEMO := NULL;
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_CLEAR" itemType="BUTTON" label="Clear" xPos="250" yPos="255" width="80" height="28" tabIndex="10">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>CLEAR_BLOCK(NO_VALIDATE);</Code></Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_PENDING" databaseBlock="false" recordCount="6" scrollbar="true">
+    <Item name="DSP_WIRE_ID" itemType="DISPLAY" datatype="NUMBER" xPos="10" yPos="320" width="60" height="18" prompt="Wire ID"/>
+    <Item name="DSP_P_ACCT" itemType="DISPLAY" datatype="NUMBER" xPos="75" yPos="320" width="70" height="18" prompt="Account"/>
+    <Item name="DSP_P_AMT" itemType="DISPLAY" datatype="NUMBER" xPos="150" yPos="320" width="100" height="18" prompt="Amount" formatMask="$999,999.99"/>
+    <Item name="DSP_P_BEN" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="255" yPos="320" width="200" height="18" prompt="Beneficiary"/>
+    <Item name="DSP_P_TYP" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="460" yPos="320" width="50" height="18" prompt="Type"/>
+    <Item name="DSP_P_USR" itemType="DISPLAY" datatype="CHAR" maxLength="30" xPos="515" yPos="320" width="80" height="18" prompt="Initiator"/>
+    <Item name="DSP_P_DT" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="600" yPos="320" width="100" height="18" prompt="Date"/>
+    <Item name="BTN_APPROVE" itemType="BUTTON" label="Approve" xPos="710" yPos="320" width="60" height="18">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_PENDING.DSP_WIRE_ID IS NULL THEN RETURN; END IF;
+  pkg_wire.p_approve(:BLK_PENDING.DSP_WIRE_ID);
+  COMMIT;
+  MESSAGE('Wire approved and sent.');
+  DELETE_RECORD;
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_REJECT" databaseBlock="false" recordCount="1">
+    <Item name="TXT_REJ_ID" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="460" width="70" height="22" prompt="Wire ID:" tabIndex="1"/>
+    <Item name="TXT_REJ_RSN" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="300" yPos="460" width="300" height="22" prompt="Reason:" tabIndex="2"/>
+    <Item name="BTN_REJECT" itemType="BUTTON" label="Reject" xPos="620" yPos="460" width="70" height="22" tabIndex="3">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_REJECT.TXT_REJ_ID IS NULL THEN MESSAGE('Enter wire ID'); RETURN; END IF;
+  pkg_wire.p_reject(:BLK_REJECT.TXT_REJ_ID, NVL(:BLK_REJECT.TXT_REJ_RSN, 'Rejected'));
+  COMMIT; MESSAGE('Wire rejected.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_WIRE" width="800" height="510">
+    <Graphics>
+      <Text xPos="10" yPos="10" text="Wire Transfer" fontSize="14" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="80" xEnd="790" yEnd="80" lineColor="gray"/>
+      <Text xPos="10" yPos="83" text="Wire Details" fontSize="11" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="300" xEnd="790" yEnd="300" lineColor="gray"/>
+      <Text xPos="10" yPos="303" text="Pending Approvals" fontSize="11" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="445" xEnd="790" yEnd="445" lineColor="gray"/>
+    </Graphics>
+  </Canvas>
+  <Window name="WIN_WIRE" title="Wire Transfer" width="810" height="530" xPos="60" yPos="40"/>
+</Module>

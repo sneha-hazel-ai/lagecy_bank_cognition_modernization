@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="LOAN_ORIG" version="12.2" type="FORM">
+  <DataBlock name="BLK_LOAN" databaseBlock="false" recordCount="1">
+    <Item name="TXT_CUST_ID" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="30" width="80" height="22" prompt="Customer ID:" required="true" tabIndex="1">
+      <Trigger name="WHEN-VALIDATE-ITEM">
+        <Code>
+DECLARE
+  v_rec pkg_cust.t_cust_rec;
+BEGIN
+  IF :BLK_LOAN.TXT_CUST_ID IS NULL THEN RETURN; END IF;
+  v_rec := pkg_cust.f_get(:BLK_LOAN.TXT_CUST_ID);
+  :BLK_LOAN.DSP_CUST_NM := v_rec.last_nm || ', ' || v_rec.frst_nm;
+  :BLK_LOAN.DSP_CUST_STS := v_rec.sts_cd;
+  :BLK_LOAN.DSP_RISK := v_rec.risk_rtg;
+  :BLK_LOAN.DSP_TOT_DEP := pkg_cust.f_total_deposits(v_rec.cust_id);
+  :BLK_LOAN.DSP_TOT_LN := pkg_cust.f_total_loans(v_rec.cust_id);
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="DSP_CUST_NM" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="300" yPos="30" width="250" height="22" prompt="Name:"/>
+    <Item name="DSP_CUST_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="650" yPos="30" width="80" height="22" prompt="Status:"/>
+    <Item name="DSP_RISK" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="120" yPos="55" width="80" height="22" prompt="Risk:"/>
+    <Item name="DSP_TOT_DEP" itemType="DISPLAY" datatype="NUMBER" xPos="300" yPos="55" width="100" height="22" prompt="Total Dep:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_TOT_LN" itemType="DISPLAY" datatype="NUMBER" xPos="540" yPos="55" width="100" height="22" prompt="Total Loans:" formatMask="$999,999,999.99"/>
+    <Item name="LST_LN_TYP" itemType="LIST" datatype="CHAR" xPos="120" yPos="100" width="140" height="22" prompt="Loan Type:" tabIndex="2">
+      <ListElement label="Personal" value="PERS"/>
+      <ListElement label="Auto" value="AUTO"/>
+      <ListElement label="Mortgage" value="MORT"/>
+      <ListElement label="HELOC" value="HELOC"/>
+      <ListElement label="Line of Credit" value="LOC"/>
+      <ListElement label="Commercial" value="COMM"/>
+    </Item>
+    <Item name="TXT_AMT" itemType="TEXT" datatype="NUMBER" xPos="400" yPos="100" width="120" height="22" prompt="Loan Amount:" required="true" formatMask="999,999,999.99" tabIndex="3"/>
+    <Item name="TXT_RT" itemType="TEXT" datatype="NUMBER" xPos="650" yPos="100" width="60" height="22" prompt="Rate %:" required="true" tabIndex="4"/>
+    <Item name="TXT_TERM" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="130" width="60" height="22" prompt="Term (Mths):" required="true" tabIndex="5"/>
+    <Item name="DSP_PMT" itemType="DISPLAY" datatype="NUMBER" xPos="300" yPos="130" width="100" height="22" prompt="Est Payment:" formatMask="$999,999.99"/>
+    <Item name="TXT_INCOME" itemType="TEXT" datatype="NUMBER" xPos="540" yPos="130" width="100" height="22" prompt="Mo Income:" tabIndex="6"/>
+    <Item name="DSP_DTI" itemType="DISPLAY" datatype="NUMBER" xPos="740" yPos="130" width="50" height="22" prompt="DTI:"/>
+    <Item name="TXT_COLL_DESC" itemType="TEXT" datatype="CHAR" maxLength="500" xPos="120" yPos="165" width="400" height="22" prompt="Collateral:" tabIndex="7"/>
+    <Item name="TXT_COLL_VAL" itemType="TEXT" datatype="NUMBER" xPos="640" yPos="165" width="100" height="22" prompt="Coll Value:" tabIndex="8"/>
+    <Item name="DSP_LTV" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="195" width="50" height="22" prompt="LTV:"/>
+    <Item name="BTN_CALC" itemType="BUTTON" label="Calculate" xPos="120" yPos="230" width="90" height="28" tabIndex="9">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_pmt NUMBER;
+  v_dti NUMBER;
+  v_ltv NUMBER;
+BEGIN
+  IF :BLK_LOAN.TXT_AMT IS NULL OR :BLK_LOAN.TXT_RT IS NULL OR :BLK_LOAN.TXT_TERM IS NULL THEN
+    MESSAGE('Enter amount, rate, and term'); RETURN;
+  END IF;
+  v_pmt := pkg_loan.f_calc_pmt(:BLK_LOAN.TXT_AMT, :BLK_LOAN.TXT_RT, :BLK_LOAN.TXT_TERM);
+  :BLK_LOAN.DSP_PMT := v_pmt;
+  IF :BLK_LOAN.TXT_INCOME IS NOT NULL AND :BLK_LOAN.TXT_INCOME > 0 THEN
+    v_dti := pkg_loan.f_dti(:BLK_LOAN.TXT_CUST_ID, :BLK_LOAN.TXT_INCOME);
+    :BLK_LOAN.DSP_DTI := ROUND(v_dti + (v_pmt / :BLK_LOAN.TXT_INCOME * 100), 1);
+  END IF;
+  IF :BLK_LOAN.TXT_COLL_VAL IS NOT NULL AND :BLK_LOAN.TXT_COLL_VAL > 0 THEN
+    :BLK_LOAN.DSP_LTV := ROUND(:BLK_LOAN.TXT_AMT / :BLK_LOAN.TXT_COLL_VAL * 100, 1);
+  END IF;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_SUBMIT" itemType="BUTTON" label="Submit Loan" xPos="220" yPos="230" width="110" height="28" tabIndex="10">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_id NUMBER;
+BEGIN
+  IF :BLK_LOAN.TXT_CUST_ID IS NULL THEN MESSAGE('Enter customer ID'); RETURN; END IF;
+  v_id := pkg_loan.f_originate(
+    :BLK_LOAN.TXT_CUST_ID, :BLK_LOAN.LST_LN_TYP, :BLK_LOAN.TXT_AMT,
+    :BLK_LOAN.TXT_RT, :BLK_LOAN.TXT_TERM,
+    :BLK_LOAN.TXT_COLL_DESC, :BLK_LOAN.TXT_COLL_VAL
+  );
+  COMMIT;
+  :BLK_LOAN.DSP_LOAN_ID := v_id;
+  MESSAGE('Loan originated: ' || v_id);
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_FUND" itemType="BUTTON" label="Fund Loan" xPos="340" yPos="230" width="100" height="28" tabIndex="11">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_LOAN.DSP_LOAN_ID IS NULL THEN MESSAGE('Submit loan first'); RETURN; END IF;
+  pkg_loan.p_fund(:BLK_LOAN.DSP_LOAN_ID);
+  COMMIT;
+  MESSAGE('Loan funded.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="DSP_LOAN_ID" itemType="DISPLAY" datatype="NUMBER" xPos="540" yPos="230" width="80" height="22" prompt="Loan ID:"/>
+  </DataBlock>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_LOAN" width="800" height="300">
+    <Graphics>
+      <Text xPos="10" yPos="10" text="Loan Origination" fontSize="14" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="85" xEnd="790" yEnd="85" lineColor="gray"/>
+      <Text xPos="10" yPos="88" text="Loan Terms" fontSize="11" fontWeight="BOLD"/>
+    </Graphics>
+  </Canvas>
+  <Window name="WIN_LOAN" title="Loan Origination" width="810" height="310" xPos="80" yPos="60"/>
+</Module>

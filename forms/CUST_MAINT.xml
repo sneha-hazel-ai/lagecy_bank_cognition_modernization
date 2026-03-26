@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="CUST_MAINT" version="12.2" type="FORM">
+  <DataBlock name="BLK_SEARCH" databaseBlock="false" recordCount="1">
+    <Item name="TXT_SRCH_LAST" itemType="TEXT" datatype="CHAR" maxLength="50" xPos="120" yPos="30" width="160" height="22" prompt="Last Name:" tabIndex="1"/>
+    <Item name="TXT_SRCH_FIRST" itemType="TEXT" datatype="CHAR" maxLength="50" xPos="120" yPos="55" width="160" height="22" prompt="First Name:" tabIndex="2"/>
+    <Item name="TXT_SRCH_SSN" itemType="TEXT" datatype="CHAR" maxLength="11" xPos="400" yPos="30" width="140" height="22" prompt="SSN/TIN:" tabIndex="3"/>
+    <Item name="TXT_SRCH_PH" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="400" yPos="55" width="140" height="22" prompt="Phone:" tabIndex="4"/>
+    <Item name="BTN_SEARCH" itemType="BUTTON" label="Search" xPos="570" yPos="30" width="80" height="22" tabIndex="5">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_tbl pkg_cust.t_cust_tbl;
+BEGIN
+  v_tbl := pkg_cust.f_search(:BLK_SEARCH.TXT_SRCH_LAST, :BLK_SEARCH.TXT_SRCH_FIRST, :BLK_SEARCH.TXT_SRCH_SSN, :BLK_SEARCH.TXT_SRCH_PH);
+  GO_BLOCK('BLK_RESULTS');
+  CLEAR_BLOCK(NO_VALIDATE);
+  FOR i IN 1..v_tbl.COUNT LOOP
+    :BLK_RESULTS.DSP_CUST_ID := v_tbl(i).cust_id;
+    :BLK_RESULTS.DSP_NM := v_tbl(i).last_nm || ', ' || v_tbl(i).frst_nm;
+    :BLK_RESULTS.DSP_SSN := pkg_util.f_mask_ssn(v_tbl(i).ssn_tin);
+    :BLK_RESULTS.DSP_STS := v_tbl(i).sts_cd;
+    :BLK_RESULTS.DSP_RISK := v_tbl(i).risk_rtg;
+    :BLK_RESULTS.DSP_CITY := v_tbl(i).city;
+    IF i < v_tbl.COUNT THEN CREATE_RECORD; END IF;
+  END LOOP;
+  FIRST_RECORD;
+  IF v_tbl.COUNT = 0 THEN MESSAGE('No customers found.'); END IF;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_NEW" itemType="BUTTON" label="New Customer" xPos="570" yPos="55" width="80" height="22" tabIndex="6">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  GO_BLOCK('BLK_DETAIL');
+  CLEAR_BLOCK(NO_VALIDATE);
+  :BLK_DETAIL.LST_TYP := 'IND';
+  :BLK_DETAIL.DSP_STS := 'NEW';
+  GO_ITEM('BLK_DETAIL.TXT_FRST');
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_RESULTS" databaseBlock="false" recordCount="8" scrollbar="true">
+    <Item name="DSP_CUST_ID" itemType="DISPLAY" datatype="NUMBER" xPos="10" yPos="100" width="70" height="18" prompt="Cust ID"/>
+    <Item name="DSP_NM" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="85" yPos="100" width="200" height="18" prompt="Name"/>
+    <Item name="DSP_SSN" itemType="DISPLAY" datatype="CHAR" maxLength="11" xPos="290" yPos="100" width="100" height="18" prompt="SSN"/>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="395" yPos="100" width="70" height="18" prompt="Status"/>
+    <Item name="DSP_RISK" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="470" yPos="100" width="60" height="18" prompt="Risk"/>
+    <Item name="DSP_CITY" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="535" yPos="100" width="120" height="18" prompt="City"/>
+    <Trigger name="WHEN-MOUSE-DOUBLECLICK">
+      <Code>
+DECLARE
+  v_rec pkg_cust.t_cust_rec;
+BEGIN
+  IF :BLK_RESULTS.DSP_CUST_ID IS NULL THEN RETURN; END IF;
+  v_rec := pkg_cust.f_get(:BLK_RESULTS.DSP_CUST_ID);
+  GO_BLOCK('BLK_DETAIL');
+  :BLK_DETAIL.DSP_CUST_ID := v_rec.cust_id;
+  :BLK_DETAIL.LST_TYP := v_rec.cust_typ;
+  :BLK_DETAIL.TXT_FRST := v_rec.frst_nm;
+  :BLK_DETAIL.TXT_LAST := v_rec.last_nm;
+  :BLK_DETAIL.TXT_MID := v_rec.mid_nm;
+  :BLK_DETAIL.TXT_BUS := v_rec.bus_nm;
+  :BLK_DETAIL.TXT_SSN := v_rec.ssn_tin;
+  :BLK_DETAIL.TXT_DOB := TO_CHAR(v_rec.dob, 'MM/DD/YYYY');
+  :BLK_DETAIL.TXT_ADDR1 := v_rec.addr_1;
+  :BLK_DETAIL.TXT_ADDR2 := v_rec.addr_2;
+  :BLK_DETAIL.TXT_CITY := v_rec.city;
+  :BLK_DETAIL.TXT_ST := v_rec.st_cd;
+  :BLK_DETAIL.TXT_ZIP := v_rec.zip;
+  :BLK_DETAIL.TXT_PH_HM := v_rec.ph_hm;
+  :BLK_DETAIL.TXT_PH_WK := v_rec.ph_wk;
+  :BLK_DETAIL.TXT_PH_MB := v_rec.ph_mb;
+  :BLK_DETAIL.TXT_EMAIL := v_rec.email;
+  :BLK_DETAIL.DSP_STS := v_rec.sts_cd;
+  :BLK_DETAIL.DSP_RISK := v_rec.risk_rtg;
+  :BLK_DETAIL.DSP_KYC := TO_CHAR(v_rec.kyc_dt, 'MM/DD/YYYY');
+  :BLK_DETAIL.DSP_CIP := v_rec.cip_sts;
+  :BLK_DETAIL.DSP_TOT_DEP := pkg_util.f_fmt_amt(pkg_cust.f_total_deposits(v_rec.cust_id));
+  :BLK_DETAIL.DSP_TOT_LN := pkg_util.f_fmt_amt(pkg_cust.f_total_loans(v_rec.cust_id));
+END;
+      </Code>
+    </Trigger>
+  </DataBlock>
+  <DataBlock name="BLK_DETAIL" databaseBlock="false" recordCount="1">
+    <Item name="DSP_CUST_ID" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="250" width="80" height="22" prompt="Customer ID:"/>
+    <Item name="LST_TYP" itemType="LIST" datatype="CHAR" xPos="320" yPos="250" width="100" height="22" prompt="Type:" tabIndex="1">
+      <ListElement label="Individual" value="IND"/>
+      <ListElement label="Business" value="BUS"/>
+      <ListElement label="Trust" value="TRUST"/>
+    </Item>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="540" yPos="250" width="80" height="22" prompt="Status:"/>
+    <Item name="TXT_FRST" itemType="TEXT" datatype="CHAR" maxLength="50" xPos="120" yPos="280" width="160" height="22" prompt="First Name:" required="true" tabIndex="2"/>
+    <Item name="TXT_MID" itemType="TEXT" datatype="CHAR" maxLength="50" xPos="380" yPos="280" width="60" height="22" prompt="MI:" tabIndex="3"/>
+    <Item name="TXT_LAST" itemType="TEXT" datatype="CHAR" maxLength="50" xPos="540" yPos="280" width="160" height="22" prompt="Last Name:" required="true" tabIndex="4"/>
+    <Item name="TXT_BUS" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="120" yPos="310" width="580" height="22" prompt="Business Name:" tabIndex="5"/>
+    <Item name="TXT_SSN" itemType="TEXT" datatype="CHAR" maxLength="11" xPos="120" yPos="340" width="120" height="22" prompt="SSN/TIN:" tabIndex="6"/>
+    <Item name="TXT_DOB" itemType="TEXT" datatype="CHAR" maxLength="10" xPos="380" yPos="340" width="100" height="22" prompt="DOB:" tabIndex="7"/>
+    <Item name="TXT_ADDR1" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="120" yPos="370" width="580" height="22" prompt="Address 1:" tabIndex="8"/>
+    <Item name="TXT_ADDR2" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="120" yPos="395" width="580" height="22" prompt="Address 2:" tabIndex="9"/>
+    <Item name="TXT_CITY" itemType="TEXT" datatype="CHAR" maxLength="100" xPos="120" yPos="420" width="200" height="22" prompt="City:" tabIndex="10"/>
+    <Item name="TXT_ST" itemType="TEXT" datatype="CHAR" maxLength="2" xPos="420" yPos="420" width="40" height="22" prompt="State:" tabIndex="11"/>
+    <Item name="TXT_ZIP" itemType="TEXT" datatype="CHAR" maxLength="10" xPos="560" yPos="420" width="100" height="22" prompt="Zip:" tabIndex="12"/>
+    <Item name="TXT_PH_HM" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="120" yPos="450" width="140" height="22" prompt="Home Phone:" tabIndex="13"/>
+    <Item name="TXT_PH_WK" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="360" yPos="450" width="140" height="22" prompt="Work Phone:" tabIndex="14"/>
+    <Item name="TXT_PH_MB" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="600" yPos="450" width="140" height="22" prompt="Mobile:" tabIndex="15"/>
+    <Item name="TXT_EMAIL" itemType="TEXT" datatype="CHAR" maxLength="150" xPos="120" yPos="480" width="300" height="22" prompt="Email:" tabIndex="16"/>
+    <Item name="DSP_RISK" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="540" yPos="480" width="80" height="22" prompt="Risk:"/>
+    <Item name="DSP_KYC" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="120" yPos="510" width="100" height="22" prompt="KYC Date:"/>
+    <Item name="DSP_CIP" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="320" yPos="510" width="80" height="22" prompt="CIP:"/>
+    <Item name="DSP_TOT_DEP" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="500" yPos="510" width="100" height="22" prompt="Total Dep:"/>
+    <Item name="DSP_TOT_LN" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="700" yPos="510" width="100" height="22" prompt="Total Loans:"/>
+    <Item name="BTN_SAVE" itemType="BUTTON" label="Save" xPos="120" yPos="545" width="80" height="28" tabIndex="17">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_id NUMBER;
+BEGIN
+  IF :BLK_DETAIL.DSP_CUST_ID IS NULL THEN
+    v_id := pkg_cust.f_create(
+      :BLK_DETAIL.LST_TYP, :BLK_DETAIL.TXT_FRST, :BLK_DETAIL.TXT_LAST, :BLK_DETAIL.TXT_MID,
+      :BLK_DETAIL.TXT_BUS, :BLK_DETAIL.TXT_SSN, TO_DATE(:BLK_DETAIL.TXT_DOB, 'MM/DD/YYYY'),
+      :BLK_DETAIL.TXT_ADDR1, :BLK_DETAIL.TXT_ADDR2, :BLK_DETAIL.TXT_CITY, :BLK_DETAIL.TXT_ST,
+      :BLK_DETAIL.TXT_ZIP, :BLK_DETAIL.TXT_PH_HM, :BLK_DETAIL.TXT_PH_WK, :BLK_DETAIL.TXT_PH_MB,
+      :BLK_DETAIL.TXT_EMAIL
+    );
+    :BLK_DETAIL.DSP_CUST_ID := v_id;
+    :BLK_DETAIL.DSP_STS := 'ACTIVE';
+    COMMIT;
+    MESSAGE('Customer created: ' || v_id);
+  ELSE
+    IF :BLK_DETAIL.TXT_FRST IS NOT NULL THEN pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'FRST_NM', :BLK_DETAIL.TXT_FRST); END IF;
+    IF :BLK_DETAIL.TXT_LAST IS NOT NULL THEN pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'LAST_NM', :BLK_DETAIL.TXT_LAST); END IF;
+    pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'ADDR_1', :BLK_DETAIL.TXT_ADDR1);
+    pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'CITY', :BLK_DETAIL.TXT_CITY);
+    pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'ST_CD', :BLK_DETAIL.TXT_ST);
+    pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'ZIP', :BLK_DETAIL.TXT_ZIP);
+    pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'PH_HM', :BLK_DETAIL.TXT_PH_HM);
+    pkg_cust.p_update(:BLK_DETAIL.DSP_CUST_ID, 'EMAIL', :BLK_DETAIL.TXT_EMAIL);
+    COMMIT;
+    MESSAGE('Customer updated.');
+  END IF;
+EXCEPTION
+  WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_KYC" itemType="BUTTON" label="KYC Update" xPos="210" yPos="545" width="90" height="28" tabIndex="18">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_DETAIL.DSP_CUST_ID IS NULL THEN MESSAGE('Select a customer first'); RETURN; END IF;
+  pkg_cust.p_kyc_update(:BLK_DETAIL.DSP_CUST_ID, 'COMPLETED');
+  pkg_cust.p_cip_verify(:BLK_DETAIL.DSP_CUST_ID);
+  COMMIT;
+  :BLK_DETAIL.DSP_KYC := TO_CHAR(SYSDATE, 'MM/DD/YYYY');
+  :BLK_DETAIL.DSP_CIP := 'VERIFIED';
+  MESSAGE('KYC/CIP updated.');
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_CLOSE" itemType="BUTTON" label="Close Cust" xPos="310" yPos="545" width="90" height="28" tabIndex="19">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_DETAIL.DSP_CUST_ID IS NULL THEN MESSAGE('Select customer first'); RETURN; END IF;
+  pkg_cust.p_close(:BLK_DETAIL.DSP_CUST_ID);
+  COMMIT;
+  :BLK_DETAIL.DSP_STS := 'CLOSED';
+  MESSAGE('Customer closed.');
+EXCEPTION
+  WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_CLEAR" itemType="BUTTON" label="Clear" xPos="620" yPos="545" width="80" height="28" tabIndex="20">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>CLEAR_BLOCK(NO_VALIDATE);</Code></Trigger>
+    </Item>
+  </DataBlock>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_CUST" width="750" height="600">
+    <Graphics>
+      <Text xPos="10" yPos="10" text="Customer Maintenance" fontSize="14" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="88" xEnd="740" yEnd="88" lineColor="gray"/>
+      <Line xPos="10" yPos="240" xEnd="740" yEnd="240" lineColor="gray"/>
+      <Text xPos="10" yPos="245" text="Customer Detail" fontSize="11" fontWeight="BOLD"/>
+    </Graphics>
+  </Canvas>
+  <Window name="WIN_CUST" title="Customer Maintenance" width="760" height="620" xPos="60" yPos="40"/>
+  <Trigger name="WHEN-NEW-FORM-INSTANCE"><Code>GO_ITEM('BLK_SEARCH.TXT_SRCH_LAST');</Code></Trigger>
+</Module>

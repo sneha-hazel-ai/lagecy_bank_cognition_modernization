@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="LOAN_PMT" version="12.2" type="FORM">
+  <DataBlock name="BLK_LOAN" databaseBlock="false" recordCount="1">
+    <Item name="TXT_LOAN_NO" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="120" yPos="30" width="160" height="22" prompt="Loan No:" required="true" tabIndex="1">
+      <Trigger name="WHEN-VALIDATE-ITEM">
+        <Code>
+DECLARE
+  v_id NUMBER;
+  v_rec pkg_loan.t_loan_rec;
+BEGIN
+  IF :BLK_LOAN.TXT_LOAN_NO IS NULL THEN RETURN; END IF;
+  SELECT loan_id INTO v_id FROM bnk_loan WHERE loan_no = :BLK_LOAN.TXT_LOAN_NO;
+  v_rec := pkg_loan.f_get(v_id);
+  :BLK_LOAN.DSP_LOAN_ID := v_rec.loan_id;
+  :BLK_LOAN.DSP_CUST := (SELECT CASE WHEN cust_typ='IND' THEN last_nm||', '||frst_nm ELSE bus_nm END FROM bnk_cust WHERE cust_id=v_rec.cust_id);
+  :BLK_LOAN.DSP_TYP := v_rec.loan_typ;
+  :BLK_LOAN.DSP_ORIG := v_rec.orig_amt;
+  :BLK_LOAN.DSP_BAL := v_rec.cur_bal;
+  :BLK_LOAN.DSP_RT := v_rec.int_rt;
+  :BLK_LOAN.DSP_PMT := v_rec.pmt_amt;
+  :BLK_LOAN.DSP_NEXT := TO_CHAR(v_rec.next_pmt_dt, 'MM/DD/YYYY');
+  :BLK_LOAN.DSP_LAST := TO_CHAR(v_rec.last_pmt_dt, 'MM/DD/YYYY');
+  :BLK_LOAN.DSP_DLQ := v_rec.dlq_days;
+  :BLK_LOAN.DSP_STS := v_rec.sts_cd;
+  :BLK_LOAN.DSP_INT_ACC := v_rec.int_accrued;
+  :BLK_LOAN.DSP_PAYOFF := pkg_loan.f_payoff_amt(v_rec.loan_id);
+  :BLK_LOAN.TXT_PMT_AMT := v_rec.pmt_amt;
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="DSP_LOAN_ID" itemType="DISPLAY" datatype="NUMBER" xPos="400" yPos="30" width="80" height="22" prompt="Loan ID:"/>
+    <Item name="DSP_CUST" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="580" yPos="30" width="200" height="22" prompt="Customer:"/>
+    <Item name="DSP_TYP" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="120" yPos="55" width="80" height="22" prompt="Type:"/>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="300" yPos="55" width="80" height="22" prompt="Status:"/>
+    <Item name="DSP_DLQ" itemType="DISPLAY" datatype="NUMBER" xPos="500" yPos="55" width="60" height="22" prompt="DLQ Days:"/>
+    <Item name="DSP_RT" itemType="DISPLAY" datatype="NUMBER" xPos="660" yPos="55" width="50" height="22" prompt="Rate:"/>
+    <Item name="DSP_ORIG" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="85" width="120" height="22" prompt="Orig Amt:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="360" yPos="85" width="120" height="22" prompt="Cur Bal:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_PMT" itemType="DISPLAY" datatype="NUMBER" xPos="600" yPos="85" width="100" height="22" prompt="Reg Pmt:" formatMask="$999,999.99"/>
+    <Item name="DSP_NEXT" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="120" yPos="115" width="100" height="22" prompt="Next Due:"/>
+    <Item name="DSP_LAST" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="340" yPos="115" width="100" height="22" prompt="Last Pmt:"/>
+    <Item name="DSP_INT_ACC" itemType="DISPLAY" datatype="NUMBER" xPos="560" yPos="115" width="80" height="22" prompt="Int Accr:"/>
+    <Item name="DSP_PAYOFF" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="145" width="120" height="22" prompt="Payoff Amt:" formatMask="$999,999,999.99" foregroundColor="blue"/>
+    <Item name="TXT_PMT_AMT" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="185" width="120" height="22" prompt="Payment Amt:" required="true" formatMask="999,999.99" tabIndex="2"/>
+    <Item name="TXT_EXTRA" itemType="TEXT" datatype="NUMBER" xPos="360" yPos="185" width="100" height="22" prompt="Extra Princ:" formatMask="999,999.99" tabIndex="3"/>
+    <Item name="BTN_PAY" itemType="BUTTON" label="Apply Payment" xPos="120" yPos="220" width="120" height="28" tabIndex="4">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_LOAN.DSP_LOAN_ID IS NULL THEN MESSAGE('Find loan first'); RETURN; END IF;
+  pkg_loan.p_apply_pmt(:BLK_LOAN.DSP_LOAN_ID, :BLK_LOAN.TXT_PMT_AMT, NVL(:BLK_LOAN.TXT_EXTRA, 0));
+  COMMIT;
+  DECLARE v_rec pkg_loan.t_loan_rec;
+  BEGIN
+    v_rec := pkg_loan.f_get(:BLK_LOAN.DSP_LOAN_ID);
+    :BLK_LOAN.DSP_BAL := v_rec.cur_bal;
+    :BLK_LOAN.DSP_LAST := TO_CHAR(SYSDATE, 'MM/DD/YYYY');
+    :BLK_LOAN.DSP_STS := v_rec.sts_cd;
+    :BLK_LOAN.DSP_DLQ := v_rec.dlq_days;
+    :BLK_LOAN.DSP_PAYOFF := pkg_loan.f_payoff_amt(v_rec.loan_id);
+  END;
+  MESSAGE('Payment applied.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_PAYOFF" itemType="BUTTON" label="Full Payoff" xPos="250" yPos="220" width="100" height="28" tabIndex="5">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_LOAN.DSP_LOAN_ID IS NULL THEN MESSAGE('Find loan first'); RETURN; END IF;
+  pkg_loan.p_payoff(:BLK_LOAN.DSP_LOAN_ID);
+  COMMIT; :BLK_LOAN.DSP_BAL := 0; :BLK_LOAN.DSP_STS := 'PAID_OFF'; MESSAGE('Loan paid off.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_PMTS" databaseBlock="false" recordCount="8" scrollbar="true">
+    <Item name="DSP_PMT_DT" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="10" yPos="275" width="90" height="18" prompt="Date"/>
+    <Item name="DSP_PMT_AMT" itemType="DISPLAY" datatype="NUMBER" xPos="105" yPos="275" width="90" height="18" prompt="Total" formatMask="$999,999.99"/>
+    <Item name="DSP_PRIN" itemType="DISPLAY" datatype="NUMBER" xPos="200" yPos="275" width="90" height="18" prompt="Principal" formatMask="$999,999.99"/>
+    <Item name="DSP_INT" itemType="DISPLAY" datatype="NUMBER" xPos="295" yPos="275" width="80" height="18" prompt="Interest" formatMask="$99,999.99"/>
+    <Item name="DSP_LATE" itemType="DISPLAY" datatype="NUMBER" xPos="380" yPos="275" width="70" height="18" prompt="Late Fee" formatMask="$999.99"/>
+    <Item name="DSP_PMT_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="455" yPos="275" width="60" height="18" prompt="Status"/>
+  </DataBlock>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_PMT" width="800" height="440">
+    <Graphics>
+      <Text xPos="10" yPos="10" text="Loan Payment" fontSize="14" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="260" xEnd="790" yEnd="260" lineColor="gray"/>
+      <Text xPos="10" yPos="263" text="Payment History" fontSize="11" fontWeight="BOLD"/>
+    </Graphics>
+  </Canvas>
+  <Window name="WIN_PMT" title="Loan Payment" width="810" height="460" xPos="80" yPos="70"/>
+</Module>

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="TXN_ENTRY" version="12.2" type="FORM">
+  <DataBlock name="BLK_TXN" databaseBlock="false" recordCount="1">
+    <Item name="TXT_ACCT_NO" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="120" yPos="30" width="160" height="22" prompt="Account No:" required="true" tabIndex="1">
+      <Trigger name="WHEN-VALIDATE-ITEM">
+        <Code>
+DECLARE
+  v_rec pkg_acct.t_acct_rec;
+BEGIN
+  IF :BLK_TXN.TXT_ACCT_NO IS NULL THEN RETURN; END IF;
+  v_rec := pkg_acct.f_get_by_no(:BLK_TXN.TXT_ACCT_NO);
+  :BLK_TXN.DSP_ACCT_ID := v_rec.acct_id;
+  :BLK_TXN.DSP_CUST_NM := (SELECT CASE WHEN c.cust_typ = 'IND' THEN c.last_nm || ', ' || c.frst_nm ELSE c.bus_nm END FROM bnk_cust c WHERE c.cust_id = v_rec.cust_id);
+  :BLK_TXN.DSP_CUR_BAL := v_rec.cur_bal;
+  :BLK_TXN.DSP_AVL_BAL := v_rec.avl_bal;
+  :BLK_TXN.DSP_STS := v_rec.sts_cd;
+  :BLK_TXN.DSP_TYP := v_rec.acct_typ;
+EXCEPTION
+  WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="DSP_ACCT_ID" itemType="DISPLAY" datatype="NUMBER" xPos="400" yPos="30" width="80" height="22" prompt="ID:"/>
+    <Item name="DSP_CUST_NM" itemType="DISPLAY" datatype="CHAR" maxLength="100" xPos="120" yPos="55" width="300" height="22" prompt="Customer:"/>
+    <Item name="DSP_TYP" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="500" yPos="55" width="80" height="22" prompt="Type:"/>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="640" yPos="55" width="80" height="22" prompt="Status:"/>
+    <Item name="DSP_CUR_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="80" width="120" height="22" prompt="Current Bal:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_AVL_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="380" yPos="80" width="120" height="22" prompt="Available:" formatMask="$999,999,999.99"/>
+    <Item name="LST_TXN_TYP" itemType="LIST" datatype="CHAR" xPos="120" yPos="125" width="160" height="22" prompt="Transaction:" tabIndex="2">
+      <ListElement label="Cash Deposit" value="CASH_DEP"/>
+      <ListElement label="Check Deposit" value="CHK_DEP"/>
+      <ListElement label="Withdrawal" value="WD"/>
+      <ListElement label="Transfer" value="XFER"/>
+    </Item>
+    <Item name="TXT_AMT" itemType="TEXT" datatype="NUMBER" xPos="400" yPos="125" width="120" height="22" prompt="Amount:" required="true" formatMask="999,999,999.99" tabIndex="3"/>
+    <Item name="TXT_CHK_NO" itemType="TEXT" datatype="CHAR" maxLength="10" xPos="120" yPos="155" width="100" height="22" prompt="Check No:" tabIndex="4"/>
+    <Item name="TXT_TO_ACCT" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="340" yPos="155" width="160" height="22" prompt="Transfer To:" tabIndex="5"/>
+    <Item name="TXT_DESC" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="120" yPos="185" width="500" height="22" prompt="Description:" tabIndex="6"/>
+    <Item name="BTN_POST" itemType="BUTTON" label="Post Transaction" xPos="120" yPos="225" width="130" height="30" tabIndex="7">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_txn_id NUMBER;
+  v_typ VARCHAR2(20) := :BLK_TXN.LST_TXN_TYP;
+  v_amt NUMBER := :BLK_TXN.TXT_AMT;
+  v_acct NUMBER := :BLK_TXN.DSP_ACCT_ID;
+BEGIN
+  IF v_acct IS NULL THEN MESSAGE('Enter account number'); RETURN; END IF;
+  IF v_amt IS NULL OR v_amt <= 0 THEN MESSAGE('Enter valid amount'); RETURN; END IF;
+  IF v_typ = 'CASH_DEP' THEN
+    v_txn_id := pkg_txn.f_cash_dep(v_acct, v_amt);
+  ELSIF v_typ = 'CHK_DEP' THEN
+    IF :BLK_TXN.TXT_CHK_NO IS NULL THEN MESSAGE('Check number required'); RETURN; END IF;
+    v_txn_id := pkg_txn.f_chk_dep(v_acct, v_amt, :BLK_TXN.TXT_CHK_NO);
+  ELSIF v_typ = 'WD' THEN
+    v_txn_id := pkg_txn.f_withdraw(v_acct, v_amt, :BLK_TXN.TXT_DESC);
+  ELSIF v_typ = 'XFER' THEN
+    IF :BLK_TXN.TXT_TO_ACCT IS NULL THEN MESSAGE('Transfer-to account required'); RETURN; END IF;
+    DECLARE
+      v_to pkg_acct.t_acct_rec;
+    BEGIN
+      v_to := pkg_acct.f_get_by_no(:BLK_TXN.TXT_TO_ACCT);
+      v_txn_id := pkg_txn.f_transfer(v_acct, v_to.acct_id, v_amt, :BLK_TXN.TXT_DESC);
+    END;
+  END IF;
+  COMMIT;
+  DECLARE
+    v_rec pkg_acct.t_acct_rec;
+  BEGIN
+    v_rec := pkg_acct.f_get(v_acct);
+    :BLK_TXN.DSP_CUR_BAL := v_rec.cur_bal;
+    :BLK_TXN.DSP_AVL_BAL := v_rec.avl_bal;
+  END;
+  :BLK_TXN.TXT_AMT := NULL;
+  :BLK_TXN.TXT_CHK_NO := NULL;
+  :BLK_TXN.TXT_TO_ACCT := NULL;
+  :BLK_TXN.TXT_DESC := NULL;
+  MESSAGE('Transaction posted: ' || v_txn_id);
+EXCEPTION
+  WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_CLEAR" itemType="BUTTON" label="Clear" xPos="260" yPos="225" width="80" height="30" tabIndex="8">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>CLEAR_BLOCK(NO_VALIDATE);</Code></Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_HIST" databaseBlock="false" recordCount="10" scrollbar="true">
+    <Item name="DSP_TXN_ID" itemType="DISPLAY" datatype="NUMBER" xPos="10" yPos="280" width="70" height="18" prompt="Txn ID"/>
+    <Item name="DSP_TXN_TYP" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="85" yPos="280" width="80" height="18" prompt="Type"/>
+    <Item name="DSP_TXN_AMT" itemType="DISPLAY" datatype="NUMBER" xPos="170" yPos="280" width="100" height="18" prompt="Amount" formatMask="$999,999.99"/>
+    <Item name="DSP_TXN_DT" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="275" yPos="280" width="120" height="18" prompt="Date"/>
+    <Item name="DSP_TXN_DESC" itemType="DISPLAY" datatype="CHAR" maxLength="200" xPos="400" yPos="280" width="300" height="18" prompt="Description"/>
+    <Item name="DSP_TXN_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="705" yPos="280" width="60" height="18" prompt="Sts"/>
+  </DataBlock>
+  <DataBlock name="BLK_VOID" databaseBlock="false" recordCount="1">
+    <Item name="TXT_VOID_ID" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="480" width="80" height="22" prompt="Txn ID to Void:" tabIndex="1"/>
+    <Item name="TXT_VOID_RSN" itemType="TEXT" datatype="CHAR" maxLength="200" xPos="320" yPos="480" width="300" height="22" prompt="Reason:" tabIndex="2"/>
+    <Item name="BTN_VOID" itemType="BUTTON" label="Void" xPos="640" yPos="480" width="60" height="22" tabIndex="3">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_VOID.TXT_VOID_ID IS NULL THEN MESSAGE('Enter transaction ID'); RETURN; END IF;
+  pkg_txn.p_void(:BLK_VOID.TXT_VOID_ID, NVL(:BLK_VOID.TXT_VOID_RSN, 'No reason'));
+  COMMIT; MESSAGE('Transaction voided.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_REVERSE" itemType="BUTTON" label="Reverse" xPos="710" yPos="480" width="60" height="22" tabIndex="4">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  IF :BLK_VOID.TXT_VOID_ID IS NULL THEN MESSAGE('Enter transaction ID'); RETURN; END IF;
+  pkg_txn.p_reverse(:BLK_VOID.TXT_VOID_ID, NVL(:BLK_VOID.TXT_VOID_RSN, 'No reason'));
+  COMMIT; MESSAGE('Transaction reversed.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_TXN" width="790" height="530">
+    <Graphics>
+      <Text xPos="10" yPos="10" text="Transaction Entry" fontSize="14" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="108" xEnd="780" yEnd="108" lineColor="gray"/>
+      <Text xPos="10" yPos="112" text="New Transaction" fontSize="11" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="265" xEnd="780" yEnd="265" lineColor="gray"/>
+      <Text xPos="10" yPos="268" text="Transaction History" fontSize="11" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="465" xEnd="780" yEnd="465" lineColor="gray"/>
+      <Text xPos="10" yPos="468" text="Void / Reverse" fontSize="11" fontWeight="BOLD"/>
+    </Graphics>
+  </Canvas>
+  <Window name="WIN_TXN" title="Transaction Entry" width="800" height="550" xPos="70" yPos="40"/>
+</Module>

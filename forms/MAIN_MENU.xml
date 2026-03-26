@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="MAIN_MENU" version="12.2" type="FORM">
+  <FormParameters>
+    <Parameter name="P_USER" datatype="CHAR" maxlength="30"/>
+    <Parameter name="P_BRANCH" datatype="NUMBER"/>
+  </FormParameters>
+  <DataBlock name="BLK_LOGIN" databaseBlock="false" recordCount="1">
+    <Item name="TXT_USER" itemType="TEXT" datatype="CHAR" maxLength="30" xPos="180" yPos="140" width="200" height="22" prompt="User ID:" required="true" tabIndex="1"/>
+    <Item name="TXT_PWD" itemType="TEXT" datatype="CHAR" maxLength="50" xPos="180" yPos="170" width="200" height="22" prompt="Password:" required="true" concealData="true" tabIndex="2"/>
+    <Item name="DSP_MSG" itemType="DISPLAY" datatype="CHAR" maxLength="200" xPos="180" yPos="210" width="200" height="22" foregroundColor="red"/>
+    <Item name="BTN_LOGIN" itemType="BUTTON" label="Login" xPos="180" yPos="240" width="90" height="28" tabIndex="3">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_result VARCHAR2(20);
+BEGIN
+  IF :BLK_LOGIN.TXT_USER IS NULL OR :BLK_LOGIN.TXT_PWD IS NULL THEN
+    :BLK_LOGIN.DSP_MSG := 'Enter User ID and Password';
+    RETURN;
+  END IF;
+  v_result := pkg_sec.f_login(:BLK_LOGIN.TXT_USER, :BLK_LOGIN.TXT_PWD);
+  IF v_result = 'OK' THEN
+    HIDE_WINDOW('WIN_LOGIN');
+    SHOW_WINDOW('WIN_MAIN');
+    GO_BLOCK('BLK_MENU');
+    :BLK_STATUS.DSP_USER := pkg_util.g_usr;
+    :BLK_STATUS.DSP_BRANCH := pkg_util.g_br;
+    :BLK_STATUS.DSP_BUS_DT := TO_CHAR(pkg_util.g_bus_dt, 'MM/DD/YYYY');
+  ELSIF v_result = 'LOCKED' THEN
+    :BLK_LOGIN.DSP_MSG := 'Account locked. Contact administrator.';
+  ELSIF v_result = 'DISABLED' THEN
+    :BLK_LOGIN.DSP_MSG := 'Account disabled.';
+  ELSE
+    :BLK_LOGIN.DSP_MSG := 'Invalid credentials.';
+  END IF;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_EXIT" itemType="BUTTON" label="Exit" xPos="280" yPos="240" width="90" height="28" tabIndex="4">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>EXIT_FORM;</Code></Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_MENU" databaseBlock="false" recordCount="1">
+    <Item name="BTN_CUST" itemType="BUTTON" label="Customer Maintenance" xPos="50" yPos="30" width="220" height="35" tabIndex="1">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('CUST_MAINT', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_ACCT" itemType="BUTTON" label="Account Maintenance" xPos="50" yPos="75" width="220" height="35" tabIndex="2">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('ACCT_MAINT', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_TXN" itemType="BUTTON" label="Transaction Entry" xPos="50" yPos="120" width="220" height="35" tabIndex="3">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('TXN_ENTRY', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_LOAN" itemType="BUTTON" label="Loan Origination" xPos="50" yPos="165" width="220" height="35" tabIndex="4">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('LOAN_ORIG', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_LNPMT" itemType="BUTTON" label="Loan Payment" xPos="50" yPos="210" width="220" height="35" tabIndex="5">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('LOAN_PMT', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_WIRE" itemType="BUTTON" label="Wire Transfer" xPos="50" yPos="255" width="220" height="35" tabIndex="6">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('WIRE_ENTRY', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_GL" itemType="BUTTON" label="GL Inquiry" xPos="50" yPos="300" width="220" height="35" tabIndex="7">
+      <Trigger name="WHEN-BUTTON-PRESSED"><Code>OPEN_FORM('GL_INQUIRY', ACTIVATE, SESSION);</Code></Trigger>
+    </Item>
+    <Item name="BTN_LOGOUT" itemType="BUTTON" label="Logout" xPos="50" yPos="370" width="220" height="35" tabIndex="8">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  pkg_sec.p_logout;
+  HIDE_WINDOW('WIN_MAIN');
+  SHOW_WINDOW('WIN_LOGIN');
+  :BLK_LOGIN.TXT_USER := NULL;
+  :BLK_LOGIN.TXT_PWD := NULL;
+  :BLK_LOGIN.DSP_MSG := NULL;
+  GO_ITEM('BLK_LOGIN.TXT_USER');
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_STATUS" databaseBlock="false" recordCount="1">
+    <Item name="DSP_USER" itemType="DISPLAY" datatype="CHAR" maxLength="30" xPos="10" yPos="5" width="120" height="18" prompt="User:"/>
+    <Item name="DSP_BRANCH" itemType="DISPLAY" datatype="NUMBER" xPos="180" yPos="5" width="60" height="18" prompt="Branch:"/>
+    <Item name="DSP_BUS_DT" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="300" yPos="5" width="100" height="18" prompt="Bus Date:"/>
+  </DataBlock>
+  <Canvas name="CVS_LOGIN" canvasType="CONTENT" window="WIN_LOGIN" width="500" height="350">
+    <Graphics>
+      <Rectangle xPos="120" yPos="80" width="320" height="220" lineColor="gray" fillColor="white"/>
+      <Text xPos="160" yPos="100" text="Legacy Banking System" fontSize="14" fontWeight="BOLD"/>
+      <Text xPos="200" yPos="118" text="Secure Login" fontSize="10"/>
+    </Graphics>
+  </Canvas>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_MAIN" width="340" height="440">
+    <Graphics>
+      <Text xPos="50" yPos="10" text="Main Menu" fontSize="12" fontWeight="BOLD"/>
+      <Line xPos="50" yPos="360" xEnd="270" yEnd="360" lineColor="gray"/>
+    </Graphics>
+  </Canvas>
+  <Canvas name="CVS_STATUS" canvasType="STACKED" window="WIN_MAIN" width="500" height="25" viewportYPos="415"/>
+  <Window name="WIN_LOGIN" title="Banking System - Login" width="500" height="350" xPos="300" yPos="200" modal="true"/>
+  <Window name="WIN_MAIN" title="Legacy Banking System" width="340" height="470" xPos="50" yPos="50"/>
+  <Trigger name="WHEN-NEW-FORM-INSTANCE">
+    <Code>
+BEGIN
+  SHOW_WINDOW('WIN_LOGIN');
+  GO_ITEM('BLK_LOGIN.TXT_USER');
+END;
+    </Code>
+  </Trigger>
+  <ProgramUnit name="CHECK_PERMISSION" type="PROCEDURE">
+    <Code>
+PROCEDURE CHECK_PERMISSION(p_action IN VARCHAR2) IS
+BEGIN
+  IF pkg_sec.f_chk_perm(pkg_util.g_usr, p_action) = 'N' THEN
+    raise_application_error(-20999, 'Not authorized: ' || p_action);
+  END IF;
+END;
+    </Code>
+  </ProgramUnit>
+</Module>

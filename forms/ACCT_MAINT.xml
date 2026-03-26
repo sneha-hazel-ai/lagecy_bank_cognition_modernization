@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="ACCT_MAINT" version="12.2" type="FORM">
+  <DataBlock name="BLK_LOOKUP" databaseBlock="false" recordCount="1">
+    <Item name="TXT_ACCT_NO" itemType="TEXT" datatype="CHAR" maxLength="20" xPos="120" yPos="30" width="160" height="22" prompt="Account No:" tabIndex="1"/>
+    <Item name="TXT_CUST_ID" itemType="TEXT" datatype="NUMBER" xPos="400" yPos="30" width="100" height="22" prompt="Customer ID:" tabIndex="2"/>
+    <Item name="BTN_FIND" itemType="BUTTON" label="Find" xPos="530" yPos="30" width="70" height="22" tabIndex="3">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_rec pkg_acct.t_acct_rec;
+BEGIN
+  IF :BLK_LOOKUP.TXT_ACCT_NO IS NOT NULL THEN
+    v_rec := pkg_acct.f_get_by_no(:BLK_LOOKUP.TXT_ACCT_NO);
+  ELSIF :BLK_LOOKUP.TXT_CUST_ID IS NOT NULL THEN
+    GO_BLOCK('BLK_ACCT_LIST');
+    CLEAR_BLOCK(NO_VALIDATE);
+    DECLARE
+      CURSOR c_accts IS SELECT acct_id, acct_no, acct_typ, cur_bal, avl_bal, sts_cd, open_dt
+      FROM bnk_acct WHERE cust_id = :BLK_LOOKUP.TXT_CUST_ID ORDER BY acct_typ;
+    BEGIN
+      FOR r IN c_accts LOOP
+        :BLK_ACCT_LIST.DSP_ACCT_ID := r.acct_id;
+        :BLK_ACCT_LIST.DSP_ACCT_NO := r.acct_no;
+        :BLK_ACCT_LIST.DSP_TYP := r.acct_typ;
+        :BLK_ACCT_LIST.DSP_BAL := r.cur_bal;
+        :BLK_ACCT_LIST.DSP_AVL := r.avl_bal;
+        :BLK_ACCT_LIST.DSP_STS := r.sts_cd;
+        CREATE_RECORD;
+      END LOOP;
+      FIRST_RECORD;
+    END;
+    RETURN;
+  ELSE
+    MESSAGE('Enter account number or customer ID'); RETURN;
+  END IF;
+  GO_BLOCK('BLK_DETAIL');
+  :BLK_DETAIL.DSP_ACCT_ID := v_rec.acct_id;
+  :BLK_DETAIL.DSP_ACCT_NO := v_rec.acct_no;
+  :BLK_DETAIL.DSP_TYP := v_rec.acct_typ;
+  :BLK_DETAIL.DSP_CUST_ID := v_rec.cust_id;
+  :BLK_DETAIL.DSP_CUR_BAL := v_rec.cur_bal;
+  :BLK_DETAIL.DSP_AVL_BAL := v_rec.avl_bal;
+  :BLK_DETAIL.DSP_HOLD := v_rec.hold_amt;
+  :BLK_DETAIL.DSP_INT_RT := v_rec.int_rt;
+  :BLK_DETAIL.DSP_OD_LMT := v_rec.od_limit;
+  :BLK_DETAIL.DSP_STS := v_rec.sts_cd;
+  :BLK_DETAIL.DSP_OPEN_DT := TO_CHAR(v_rec.open_dt, 'MM/DD/YYYY');
+  :BLK_DETAIL.DSP_LAST_TXN := TO_CHAR(v_rec.last_txn_dt, 'MM/DD/YYYY');
+  :BLK_DETAIL.DSP_INT_ACC := v_rec.int_accrued;
+  :BLK_DETAIL.DSP_YTD_INT := v_rec.ytd_int;
+EXCEPTION
+  WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_OPEN" itemType="BUTTON" label="Open New Account" xPos="610" yPos="30" width="120" height="22" tabIndex="4">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  GO_BLOCK('BLK_NEW');
+  CLEAR_BLOCK(NO_VALIDATE);
+  :BLK_NEW.TXT_CUST_ID := :BLK_LOOKUP.TXT_CUST_ID;
+  GO_ITEM('BLK_NEW.TXT_CUST_ID');
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_ACCT_LIST" databaseBlock="false" recordCount="6" scrollbar="true">
+    <Item name="DSP_ACCT_ID" itemType="DISPLAY" datatype="NUMBER" xPos="10" yPos="75" width="70" height="18" prompt="Acct ID"/>
+    <Item name="DSP_ACCT_NO" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="85" yPos="75" width="120" height="18" prompt="Account No"/>
+    <Item name="DSP_TYP" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="210" yPos="75" width="60" height="18" prompt="Type"/>
+    <Item name="DSP_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="275" yPos="75" width="100" height="18" prompt="Balance" formatMask="$999,999.99"/>
+    <Item name="DSP_AVL" itemType="DISPLAY" datatype="NUMBER" xPos="380" yPos="75" width="100" height="18" prompt="Available" formatMask="$999,999.99"/>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="485" yPos="75" width="70" height="18" prompt="Status"/>
+    <Trigger name="WHEN-MOUSE-DOUBLECLICK">
+      <Code>
+BEGIN
+  :BLK_LOOKUP.TXT_ACCT_NO := :BLK_ACCT_LIST.DSP_ACCT_NO;
+  GO_BLOCK('BLK_LOOKUP');
+  DO_KEY('EXECUTE_QUERY');
+END;
+      </Code>
+    </Trigger>
+  </DataBlock>
+  <DataBlock name="BLK_DETAIL" databaseBlock="false" recordCount="1">
+    <Item name="DSP_ACCT_ID" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="230" width="80" height="22" prompt="Account ID:"/>
+    <Item name="DSP_ACCT_NO" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="320" yPos="230" width="140" height="22" prompt="Account No:"/>
+    <Item name="DSP_TYP" itemType="DISPLAY" datatype="CHAR" maxLength="20" xPos="580" yPos="230" width="80" height="22" prompt="Type:"/>
+    <Item name="DSP_CUST_ID" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="260" width="80" height="22" prompt="Customer ID:"/>
+    <Item name="DSP_STS" itemType="DISPLAY" datatype="CHAR" maxLength="10" xPos="320" yPos="260" width="80" height="22" prompt="Status:"/>
+    <Item name="DSP_OPEN_DT" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="520" yPos="260" width="100" height="22" prompt="Open Date:"/>
+    <Item name="DSP_CUR_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="295" width="120" height="22" prompt="Current Bal:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_AVL_BAL" itemType="DISPLAY" datatype="NUMBER" xPos="360" yPos="295" width="120" height="22" prompt="Available:" formatMask="$999,999,999.99"/>
+    <Item name="DSP_HOLD" itemType="DISPLAY" datatype="NUMBER" xPos="600" yPos="295" width="100" height="22" prompt="Holds:" formatMask="$999,999.99"/>
+    <Item name="DSP_INT_RT" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="325" width="60" height="22" prompt="Int Rate:"/>
+    <Item name="DSP_OD_LMT" itemType="DISPLAY" datatype="NUMBER" xPos="300" yPos="325" width="100" height="22" prompt="OD Limit:" formatMask="$999,999.99"/>
+    <Item name="DSP_INT_ACC" itemType="DISPLAY" datatype="NUMBER" xPos="520" yPos="325" width="80" height="22" prompt="Int Accrued:"/>
+    <Item name="DSP_YTD_INT" itemType="DISPLAY" datatype="NUMBER" xPos="120" yPos="355" width="80" height="22" prompt="YTD Int:"/>
+    <Item name="DSP_LAST_TXN" itemType="DISPLAY" datatype="CHAR" maxLength="12" xPos="320" yPos="355" width="100" height="22" prompt="Last Txn:"/>
+    <Item name="BTN_FREEZE" itemType="BUTTON" label="Freeze" xPos="120" yPos="395" width="80" height="26">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  pkg_acct.p_freeze(:BLK_DETAIL.DSP_ACCT_ID, 'Manual freeze by ' || pkg_util.g_usr);
+  COMMIT; :BLK_DETAIL.DSP_STS := 'FROZEN'; MESSAGE('Account frozen.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_UNFREEZE" itemType="BUTTON" label="Unfreeze" xPos="210" yPos="395" width="80" height="26">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  pkg_acct.p_unfreeze(:BLK_DETAIL.DSP_ACCT_ID);
+  COMMIT; :BLK_DETAIL.DSP_STS := 'ACTIVE'; MESSAGE('Account unfrozen.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_CLOSE_ACCT" itemType="BUTTON" label="Close" xPos="300" yPos="395" width="80" height="26">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+BEGIN
+  pkg_acct.p_close(:BLK_DETAIL.DSP_ACCT_ID);
+  COMMIT; :BLK_DETAIL.DSP_STS := 'CLOSED'; MESSAGE('Account closed.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+    <Item name="BTN_STOP" itemType="BUTTON" label="Stop Pmt" xPos="390" yPos="395" width="80" height="26">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_chk VARCHAR2(10);
+BEGIN
+  v_chk := GET_PARAMETER('CHK_NO');
+  IF v_chk IS NULL THEN MESSAGE('Enter check number'); RETURN; END IF;
+  pkg_acct.p_stop_pmt(:BLK_DETAIL.DSP_ACCT_ID, v_chk);
+  COMMIT; MESSAGE('Stop payment placed.');
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM);
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <DataBlock name="BLK_NEW" databaseBlock="false" recordCount="1">
+    <Item name="TXT_CUST_ID" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="450" width="80" height="22" prompt="Customer ID:" tabIndex="1"/>
+    <Item name="LST_TYP" itemType="LIST" datatype="CHAR" xPos="320" yPos="450" width="100" height="22" prompt="Acct Type:" tabIndex="2">
+      <ListElement label="Checking" value="DDA"/>
+      <ListElement label="Savings" value="SAV"/>
+      <ListElement label="Money Market" value="MMA"/>
+      <ListElement label="CD" value="CD"/>
+    </Item>
+    <Item name="LST_PROD" itemType="LIST" datatype="NUMBER" xPos="540" yPos="450" width="160" height="22" prompt="Product:" tabIndex="3"/>
+    <Item name="TXT_INIT_DEP" itemType="TEXT" datatype="NUMBER" xPos="120" yPos="480" width="100" height="22" prompt="Initial Deposit:" tabIndex="4"/>
+    <Item name="BTN_OPEN_ACCT" itemType="BUTTON" label="Open Account" xPos="320" yPos="480" width="110" height="26" tabIndex="5">
+      <Trigger name="WHEN-BUTTON-PRESSED">
+        <Code>
+DECLARE
+  v_id NUMBER;
+BEGIN
+  v_id := pkg_acct.f_open(:BLK_NEW.TXT_CUST_ID, :BLK_NEW.LST_PROD, :BLK_NEW.LST_TYP, NVL(:BLK_NEW.TXT_INIT_DEP, 0));
+  COMMIT;
+  MESSAGE('Account opened: ' || v_id);
+  CLEAR_BLOCK(NO_VALIDATE);
+EXCEPTION WHEN OTHERS THEN MESSAGE(SQLERRM); RAISE FORM_TRIGGER_FAILURE;
+END;
+        </Code>
+      </Trigger>
+    </Item>
+  </DataBlock>
+  <Canvas name="CVS_MAIN" canvasType="CONTENT" window="WIN_ACCT" width="750" height="530">
+    <Graphics>
+      <Text xPos="10" yPos="10" text="Account Maintenance" fontSize="14" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="65" xEnd="740" yEnd="65" lineColor="gray"/>
+      <Line xPos="10" yPos="220" xEnd="740" yEnd="220" lineColor="gray"/>
+      <Text xPos="10" yPos="225" text="Account Detail" fontSize="11" fontWeight="BOLD"/>
+      <Line xPos="10" yPos="435" xEnd="740" yEnd="435" lineColor="gray"/>
+      <Text xPos="10" yPos="440" text="Open New Account" fontSize="11" fontWeight="BOLD"/>
+    </Graphics>
+  </Canvas>
+  <Window name="WIN_ACCT" title="Account Maintenance" width="760" height="550" xPos="80" yPos="50"/>
+</Module>
