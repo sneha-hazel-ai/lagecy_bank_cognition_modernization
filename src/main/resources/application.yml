@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: legacy-bank
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/legacy_bank
+      auto-index-creation: true
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.legacybank: INFO
+    org.springframework.data.mongodb: INFO
